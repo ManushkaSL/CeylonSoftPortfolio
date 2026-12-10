@@ -167,7 +167,7 @@ export const FUN_FACTS = [
 export const SPONTANEOUS_FUN_FACTS: { text: string; emotion: PixelEmotion }[] = [
   { text: "Fun fact: JavaScript was created in just 10 days back in 1995! ⚡", emotion: "excited" },
   { text: "Did you know? The first computer bug was an actual moth in 1947! 🦋", emotion: "playful" },
-  { text: "Did you know? Over 70% of modern web apps run on React! ⚛️", emotion: "happy" },
+  { text: "Did you know? React was first released as open source back in 2013! ⚛️", emotion: "happy" },
   { text: "Fun fact: Flutter lets you compile to iOS, Android & Web from one codebase! 📱", emotion: "curious" },
   { text: "Manushka loves game dev and creative interactive coding! 🎮✨", emotion: "excited" },
   { text: "Robots like me run on 100% recycled digital stardust! 🌟🤖", emotion: "playful" },

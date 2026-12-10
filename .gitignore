@@ -24,4 +24,7 @@ dist-ssr
 *.sw?
 
 .config/
-!.env
+# Secrets: never commit local env files
+.env
+.env.*
+!.env.example

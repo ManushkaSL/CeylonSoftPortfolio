@@ -99,7 +99,7 @@ export const PixelChatPanel: React.FC<PixelChatPanelProps> = ({
         body: JSON.stringify({ message: text }),
       });
 
-      if (response.ok) {
+      if (response.ok && response.headers.get("content-type")?.includes("application/json")) {
         const data = await response.json();
         const emotion: PixelEmotion = data.emotion || "happy";
 

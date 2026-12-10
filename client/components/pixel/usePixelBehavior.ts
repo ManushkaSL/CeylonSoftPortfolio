@@ -10,6 +10,9 @@ import {
   SECTION_GREETINGS,
   SPONTANEOUS_FUN_FACTS,
 } from "@/utils/pixelKnowledge";
+import { prefetchQuips, takeQuip, type QuipSection } from "@/utils/pixelQuips";
+
+const QUIP_SECTION_BY_INDEX: QuipSection[] = ["home", "work", "about", "contact"];
 
 interface UsePixelBehaviorOptions {
   currentSection: number;
@@ -54,6 +57,10 @@ export function usePixelBehavior({
 
   // Priority lock to prevent low-priority events from overriding dizzy or angry
   const isLocked = useRef<boolean>(false);
+
+  // Latest section, read by timers without restarting them
+  const sectionRef = useRef(currentSection);
+  sectionRef.current = currentSection;
 
   // Animation controller hooks
   const onExpressionStart = useCallback((emo: PixelEmotion, _id: number) => {
@@ -414,7 +421,14 @@ export function usePixelBehavior({
     };
   }, [isChatOpen, speech]);
 
-  // ── SPONTANEOUS FUN FACTS (Non-spammy, every 45-65s) ──
+  // ── AI QUIPS: fetch one small batch in the background once the page has settled ──
+  useEffect(() => {
+    if (!spontaneousEnabled) return;
+    const t = window.setTimeout(() => void prefetchQuips(), 6000);
+    return () => window.clearTimeout(t);
+  }, [spontaneousEnabled]);
+
+  // ── SPONTANEOUS LINES (Non-spammy, every 45-65s): AI quips first, scripted lines as fallback ──
   useEffect(() => {
     if (!spontaneousEnabled) return;
 
@@ -422,8 +436,12 @@ export function usePixelBehavior({
       const delay = 45000 + Math.random() * 20000;
       spontaneousTimer.current = window.setTimeout(() => {
         if (!isLocked.current && !isChatOpen && !speech && spontaneousEnabled) {
-          const fact = SPONTANEOUS_FUN_FACTS[Math.floor(Math.random() * SPONTANEOUS_FUN_FACTS.length)];
-          speak(fact.text, fact.emotion, 4500, fact.emotion === "excited" ? "excited" : "happy");
+          const line =
+            takeQuip(QUIP_SECTION_BY_INDEX[sectionRef.current] ?? "any") ??
+            SPONTANEOUS_FUN_FACTS[Math.floor(Math.random() * SPONTANEOUS_FUN_FACTS.length)];
+          // Longer lines stay up a little longer so they can be read
+          const duration = Math.min(7000, Math.max(4500, 2200 + line.text.length * 45));
+          speak(line.text, line.emotion, duration, line.emotion === "excited" ? "excited" : "happy");
         }
         scheduleFact();
       }, delay);
