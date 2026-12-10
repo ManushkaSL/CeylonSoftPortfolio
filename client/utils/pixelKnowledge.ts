@@ -64,7 +64,7 @@ export const PORTFOLIO_KNOWLEDGE: PixelKnowledge = {
       tech: ["React", "Flutter", "PostgreSQL", "REST APIs", "Maps"],
     },
   ],
-  contact: "contact@ceylonsoft.com",
+  contact: "manushkadivyan@gmail.com",
 };
 
 export const FIRST_VISIT_GREETING = "Ohhh, a visitor!! 👀✨";
@@ -152,7 +152,7 @@ export const SECTION_GREETINGS: Record<number, { text: string; emotion: PixelEmo
   ],
   3: [
     { text: "Got an idea? Let's talk! 📬✨", emotion: "happy" },
-    { text: "You can reach Manushka at contact@ceylonsoft.com! ✉️", emotion: "excited" },
+    { text: "You can reach Manushka at manushkadivyan@gmail.com! ✉️", emotion: "excited" },
     { text: "Ready to initiate a new project? Let's build! 🚀", emotion: "playful" },
   ],
 };
@@ -254,7 +254,7 @@ export function generateLocalPixelReply(query: string): { message: string; emoti
   if (q.includes("contact") || q.includes("email") || q.includes("hire") || q.includes("reach") || q.includes("message")) {
     return {
       message:
-        "You can reach Manushka directly at contact@ceylonsoft.com or tap the email in the Contact section! 📬✨",
+        "You can reach Manushka directly at manushkadivyan@gmail.com or tap the email in the Contact section! 📬✨",
       emotion: "excited",
     };
   }

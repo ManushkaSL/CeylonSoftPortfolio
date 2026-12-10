@@ -5,9 +5,9 @@ import { ProjectCard3D, ProjectData } from "@/components/ProjectCard3D";
 import { useViewport } from "@/hooks/use-viewport";
 import type { Platform } from "@/components/WorkShowcase";
 
-const CARD_W = 350;
-const CARD_H = 520;
-const CARD_GAP = 22;
+const CARD_W = 328;
+const CARD_H = 500;
+const CARD_GAP = 20;
 
 const TITLES: Record<Platform, string> = {
   web: "Web Systems & Platforms",
@@ -105,6 +105,34 @@ export const ProjectDeck: React.FC<ProjectDeckProps> = ({ type, projects, isClos
           </div>
         ) : (
           <div className="relative flex min-h-0 flex-1 items-center justify-center">
+            {/* The hero's horizon returns: the cards stand on a line of light */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0"
+              style={{ top: `calc(50% + ${(CARD_H * scale) / 2 + 26}px)` }}
+            >
+              <motion.div
+                initial={{ opacity: 0, scaleX: 0.2 }}
+                animate={{ opacity: 1, scaleX: 1 }}
+                transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1], delay: 0.35 }}
+                className="absolute inset-x-0 -top-24 mx-auto h-48 max-w-5xl"
+                style={{
+                  background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0,200,225,0.16) 0%, transparent 70%)",
+                }}
+              />
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 1.6, ease: [0.65, 0, 0.35, 1], delay: 0.3 }}
+                className="h-px w-full"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent 0%, rgba(0,238,255,0.15) 18%, rgba(0,238,255,0.9) 50%, rgba(0,238,255,0.15) 82%, transparent 100%)",
+                  boxShadow: "0 0 14px rgba(0,238,255,0.45)",
+                }}
+              />
+            </div>
+
             {/* Stage-dealt 3D cards, scaled as one so the whole hand always fits the screen */}
             <div
               className="relative"

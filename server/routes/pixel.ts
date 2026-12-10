@@ -56,7 +56,8 @@ PORTFOLIO KNOWLEDGE:
 - Mobile Projects:
   1. TripShare Mobile (Flutter + Firebase travel sharing app with chat).
   2. SC Courier Rider App (Flutter + PostgreSQL courier rider delivery tracking).
-- Contact: contact@ceylonsoft.com
+- Career status: Open to software engineering roles (full-time or internship). Recruiters are welcome to get in touch.
+- Contact: manushkadivyan@gmail.com
 
 PERSONALITY & EMOJI RULES:
 - You are expressive, cheerful, witty, and warm — like an animated reaction character!
@@ -133,7 +134,7 @@ PERSONALITY & EMOJI RULES:
       emotion = "happy";
     } else if (q.includes("contact") || q.includes("email") || q.includes("hire") || q.includes("reach")) {
       reply =
-        "You can reach Manushka directly at contact@ceylonsoft.com or tap the email in the Contact section! 📬✨";
+        "You can reach Manushka directly at manushkadivyan@gmail.com or tap the email in the Contact section! 📬✨";
       emotion = "excited";
     } else if (q.includes("joke") || q.includes("funny")) {
       reply = "Why do programmers prefer dark mode? Because light attracts bugs! 🐛";

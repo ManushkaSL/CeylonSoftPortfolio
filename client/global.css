@@ -339,11 +339,25 @@
   100% { opacity: 1; transform: translateX(0); }
 }
 
+/* Work: a spark of light travelling down the diagonal seam */
+.seam-pulse {
+  stroke-dasharray: 0.09 1.4;
+  stroke-dashoffset: 0.09;
+  animation: seamPulse 6s cubic-bezier(0.45, 0, 0.2, 1) 2.2s infinite;
+}
+@keyframes seamPulse {
+  0% { stroke-dashoffset: 0.09; }
+  60%, 100% { stroke-dashoffset: -1.4; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .grain,
   .scroll-drip,
   .bg-breathe-b {
     animation: none !important;
+  }
+  .seam-pulse {
+    display: none;
   }
   .hero-word.is-revealing,
   .hero-fade.is-revealing,

@@ -14,31 +14,32 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({ current, labels, onNavig
     <button
       type="button"
       onClick={() => onNavigate(0)}
-      aria-label="CeylonSoft, back to start"
-      className="chrome-in group fixed left-5 top-5 z-[60] flex items-center gap-3 sm:left-8 sm:top-7"
+      aria-label="Manushka D. Dissanayake, back to start"
+      className="chrome-in group fixed left-5 top-5 z-[60] flex items-center gap-3 tiny:left-4 sm:left-8 sm:top-7"
     >
       <span
         aria-hidden="true"
-        className="relative block h-px w-6 bg-gradient-to-r from-transparent via-cyan-300 to-transparent transition-all duration-500 group-hover:w-9"
+        className="relative hidden h-px w-6 bg-gradient-to-r sm:block from-transparent via-cyan-300 to-transparent transition-all duration-500 group-hover:w-9"
       >
         <span className="absolute left-1/2 top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_8px_2px_rgba(0,238,255,0.75)]" />
       </span>
-      <span className="font-display text-[1.4rem] leading-none tracking-[0.05em] text-white">CeylonSoft</span>
+      <span className="whitespace-nowrap font-display text-[clamp(0.85rem,4.2vw,1.05rem)] leading-none tracking-[0.04em] text-white sm:text-[1.4rem]">
+        Manushka D. Dissanayake
+      </span>
     </button>
 
     {/* ── Availability ── */}
     <button
       type="button"
       onClick={() => onNavigate(labels.length - 1)}
-      className="chrome-in group fixed right-5 top-5 z-[60] flex items-center gap-2.5 rounded-full border border-white/10 bg-[#020817]/40 px-3.5 py-2 backdrop-blur-md transition-colors duration-300 hover:border-white/25 sm:right-8 sm:top-6"
+      className="chrome-in group fixed right-5 top-5 z-[60] flex items-center gap-2.5 rounded-full border border-white/10 bg-[#020817]/40 px-3.5 py-2 backdrop-blur-md transition-colors duration-300 hover:border-white/25 tiny:right-4 tiny:gap-2 tiny:px-2.5 sm:right-8 sm:top-6"
     >
       <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
       </span>
-      <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-slate-300 transition-colors duration-300 group-hover:text-white">
-        <span className="hidden sm:inline">Available for projects</span>
-        <span className="sm:hidden">Available</span>
+      <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.14em] text-slate-300 transition-colors duration-300 group-hover:text-white tiny:tracking-[0.06em] sm:tracking-[0.22em]">
+        Open to work
       </span>
     </button>
 

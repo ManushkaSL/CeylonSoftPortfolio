@@ -21,6 +21,7 @@ export default {
       screens: {
         // Laptops with short viewports (e.g. 1366×768 minus browser chrome)
         short: { raw: "(max-height: 760px)" },
+        tiny: { raw: "(max-width: 359px)" },
       },
       colors: {
         ink: "#020817",

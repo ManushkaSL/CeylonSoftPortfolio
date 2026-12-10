@@ -306,8 +306,8 @@ export default function Index() {
           clicked={section2Clicked}
           slidingIn={section2SlidingIn}
           hasReturned={hasReturnedFromProjects}
-          webCount={WEB_PROJECTS.length}
-          mobileCount={MOBILE_PROJECTS.length}
+          webTitles={WEB_PROJECTS.map((p) => p.title)}
+          mobileTitles={MOBILE_PROJECTS.map((p) => p.title)}
           onSelect={openProjects}
         />
       </section>

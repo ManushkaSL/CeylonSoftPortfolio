@@ -6,7 +6,7 @@ interface HeroSectionProps {
   onExploreClick: () => void;
 }
 
-const HEADING_LINES = [["WE", "BUILD", "DIGITAL"], ["EXPERIENCES"]];
+const HEADING_LINES = [["I", "BUILD", "DIGITAL"], ["EXPERIENCES"]];
 const REFLECTED_LINE = HEADING_LINES[HEADING_LINES.length - 1].join(" ");
 const SUBTITLE_TEXT = "Where Performance Meets Design.";
 

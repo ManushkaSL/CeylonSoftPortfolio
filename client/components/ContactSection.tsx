@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowUp, ArrowUpRight, Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const EMAIL = "contact@ceylonsoft.com";
+const EMAIL = "manushkadivyan@gmail.com";
 
 interface ContactSectionProps {
   isActive: boolean;
@@ -72,13 +72,13 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ isActive, onView
         </h2>
 
         <p {...reveal(2, "mt-7 max-w-xl text-base font-light leading-relaxed text-slate-400 sm:text-lg short:mt-5")}>
-          Reach out to architect high-performance web platforms and bespoke mobile applications built for modern
-          scale.
+          I'm open to software engineering roles. Have an opportunity, or just want to talk tech? My inbox is
+          always open.
         </p>
 
         <div {...reveal(3, "mt-10 flex items-center gap-3 sm:gap-4 short:mt-7")}>
           <a
-            href={`mailto:${EMAIL}?subject=${encodeURIComponent("New project inquiry")}`}
+            href={`mailto:${EMAIL}?subject=${encodeURIComponent("Hello from your portfolio")}`}
             className="group inline-flex items-center gap-2 text-[clamp(1.15rem,2.3vw,1.9rem)] font-light tracking-tight text-white sm:gap-3"
           >
             <span className="link-underline pb-1">{EMAIL}</span>
@@ -113,7 +113,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ isActive, onView
 
       {/* ── Footer ── */}
       <div className="absolute inset-x-0 bottom-6 hidden items-center justify-between px-8 font-mono text-[10px] uppercase tracking-[0.26em] text-slate-500 sm:flex">
-        <span>© {new Date().getFullYear()} CeylonSoft</span>
+        <span>© {new Date().getFullYear()} Manushka D. Dissanayake</span>
         <button
           type="button"
           onClick={onBackToTop}
