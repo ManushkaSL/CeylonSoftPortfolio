@@ -23,8 +23,8 @@ interface VerticalDynamicIslandProps {
 }
 
 const SECTIONS = [
-  { id: 0, label: "HERO", title: "Systems Command", icon: Compass },
-  { id: 1, label: "PROJECTS", title: "Web & Mobile Deck", icon: Layers },
+  { id: 0, label: "HOME", title: "Systems Command", icon: Compass },
+  { id: 1, label: "WORK", title: "Web & Mobile Deck", icon: Layers },
   { id: 2, label: "ABOUT", title: "Manushka · CS @ UOJ", icon: GraduationCap },
   { id: 3, label: "CONTACT", title: "Let's Connect", icon: Sparkles },
 ];
@@ -86,8 +86,6 @@ export const VerticalDynamicIsland: React.FC<VerticalDynamicIslandProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isExpanded]);
 
-  const activeSection = SECTIONS[currentSection] || SECTIONS[0];
-
   const handleSelectSection = (idx: number) => {
     onNavigate(idx);
     setTimeout(() => {
@@ -142,18 +140,18 @@ export const VerticalDynamicIsland: React.FC<VerticalDynamicIslandProps> = ({
               setIsExpanded(true);
             }
           }}
-          className={`relative bg-[#020817]/95 backdrop-blur-2xl border border-cyan-400/35 border-l-0 shadow-[4px_0_30px_rgba(0,238,255,0.18)] cursor-pointer overflow-visible transition-colors ${
+          className={`relative bg-[#020817]/90 backdrop-blur-2xl border border-white/10 border-l-0 shadow-[6px_0_30px_rgba(0,0,0,0.45)] cursor-pointer overflow-visible transition-colors ${
             isExpanded
               ? "w-[275px] min-h-[min(415px,calc(100dvh-24px))] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-r-3xl p-5"
-              : "w-[50px] h-[300px] rounded-r-2xl py-3.5 flex flex-col items-center justify-between hover:border-cyan-400/50 hover:shadow-[6px_0_35px_rgba(0,238,255,0.28)]"
+              : "w-[50px] rounded-r-2xl py-3 flex flex-col items-center hover:border-cyan-300/30 hover:shadow-[6px_0_32px_rgba(0,238,255,0.16)]"
           }`}
         >
           {/* Luminous laser accent border along the curved right edge */}
-          <div className="absolute right-0 top-0 bottom-0 w-[1.5px] bg-gradient-to-b from-transparent via-[#00EEFF] to-transparent pointer-events-none opacity-60" />
+          <div className="absolute right-0 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-[#00EEFF] to-transparent pointer-events-none opacity-40" />
 
           {/* ── COLLAPSED VIEW (Hugging left screen border) ── */}
           {!isExpanded ? (
-            <div className="h-full flex flex-col items-center justify-between w-full">
+            <div className="flex flex-col items-center gap-2.5 w-full">
               {/* Top Head: Living Expressive Pixel Robot */}
               <div
                 ref={characterRef}
@@ -181,21 +179,9 @@ export const VerticalDynamicIsland: React.FC<VerticalDynamicIslandProps> = ({
                 </button>
               </div>
 
-              {/* Vertical Spine: Active Section Label */}
-              <div
-                className="flex-1 my-3 flex items-center justify-center cursor-pointer"
-                style={{
-                  writingMode: "vertical-rl",
-                  transform: "rotate(180deg)",
-                }}
-                onClick={() => setIsExpanded(true)}
-              >
-                <span className="text-[11px] font-mono tracking-[0.24em] text-cyan-300 uppercase font-semibold drop-shadow-[0_0_8px_rgba(0,238,255,0.4)] hover:text-white transition-colors">
-                  {activeSection.label}
-                </span>
-              </div>
+              <span className="h-px w-5 bg-white/10" aria-hidden="true" />
 
-              {/* Bottom Status Dot and Chat Quick Button */}
+              {/* Sound and Chat Quick Buttons */}
               <div className="flex flex-col items-center gap-1.5">
                 <PixelSoundToggle />
                 <button
@@ -203,19 +189,16 @@ export const VerticalDynamicIsland: React.FC<VerticalDynamicIslandProps> = ({
                     e.stopPropagation();
                     setIsChatOpen(true);
                   }}
-                  className="w-7 h-7 rounded-full bg-cyan-950/80 border border-cyan-400/40 flex items-center justify-center text-cyan-300 hover:text-white hover:border-cyan-300 hover:scale-110 transition-all shadow-[0_0_10px_rgba(0,238,255,0.3)]"
+                  className="relative w-7 h-7 rounded-full bg-cyan-950/60 border border-cyan-400/30 flex items-center justify-center text-cyan-300 hover:text-white hover:border-cyan-300 hover:scale-110 transition-all"
                   title="Chat with Pixel"
                   aria-label="Open AI chat"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
+                  <span
+                    className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[#00EEFF] shadow-[0_0_6px_#00EEFF] animate-pulse"
+                    aria-hidden="true"
+                  />
                 </button>
-
-                <div className="flex flex-col items-center">
-                  <span className="text-[9px] font-mono text-cyan-400/60">
-                    0{currentSection + 1}
-                  </span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00EEFF] shadow-[0_0_8px_#00EEFF] animate-pulse" />
-                </div>
               </div>
             </div>
           ) : (

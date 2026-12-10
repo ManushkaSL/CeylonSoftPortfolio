@@ -525,6 +525,7 @@ export const PixelCharacter: React.FC<PixelCharacterProps> = ({
           cy="64"
           rx="4.5"
           fill="#EAFFFF"
+          initial={{ opacity: 0, ry: 4.5 }}
           animate={{
             opacity: isSpeaking || emotion === "surprised" ? 1 : 0,
             ry: isSpeaking ? [2.5, 5, 2.5] : 4.5,

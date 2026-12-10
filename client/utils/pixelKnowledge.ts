@@ -254,7 +254,7 @@ export function generateLocalPixelReply(query: string): { message: string; emoti
   if (q.includes("contact") || q.includes("email") || q.includes("hire") || q.includes("reach") || q.includes("message")) {
     return {
       message:
-        "You can reach Manushka directly at contact@ceylonsoft.com or click 'INITIATE PROJECT'! 📬✨",
+        "You can reach Manushka directly at contact@ceylonsoft.com or tap the email in the Contact section! 📬✨",
       emotion: "excited",
     };
   }

@@ -133,7 +133,7 @@ PERSONALITY & EMOJI RULES:
       emotion = "happy";
     } else if (q.includes("contact") || q.includes("email") || q.includes("hire") || q.includes("reach")) {
       reply =
-        "You can reach Manushka directly at contact@ceylonsoft.com or click 'INITIATE PROJECT'! 📬✨";
+        "You can reach Manushka directly at contact@ceylonsoft.com or tap the email in the Contact section! 📬✨";
       emotion = "excited";
     } else if (q.includes("joke") || q.includes("funny")) {
       reply = "Why do programmers prefer dark mode? Because light attracts bugs! 🐛";

@@ -1,11 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
-import { ProjectCard3D, ProjectData } from "@/components/ProjectCard3D";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ProjectData } from "@/components/ProjectCard3D";
 import { AboutSection } from "@/components/AboutSection";
 import { VerticalDynamicIsland } from "@/components/VerticalDynamicIsland";
 import { HeroSection } from "@/components/HeroSection";
 import { CustomCursor } from "@/components/CustomCursor";
-import { X, ArrowRight, Layers } from "lucide-react";
-import { motion } from "framer-motion";
+import { WorkShowcase, Platform } from "@/components/WorkShowcase";
+import { ProjectDeck } from "@/components/ProjectDeck";
+import { ContactSection } from "@/components/ContactSection";
+import { SiteChrome } from "@/components/SiteChrome";
 
 const WEB_PROJECTS: ProjectData[] = [
   {
@@ -76,608 +78,267 @@ const MOBILE_PROJECTS: ProjectData[] = [
   },
 ];
 
-export default function Index() {
-  const bgRef = useRef<HTMLDivElement>(null);
-  const section2Ref = useRef<HTMLDivElement>(null);
-  const leftImgRef = useRef<HTMLImageElement>(null);
-  const rightImgRef = useRef<HTMLImageElement>(null);
-  const leftCanvasRef = useRef<HTMLCanvasElement>(null);
-  const rightCanvasRef = useRef<HTMLCanvasElement>(null);
+// 0: Hero, 1: Work, 2: About, 3: Contact. The hash makes each section linkable (e.g. /#contact).
+const SECTIONS = [
+  { label: "Home", hash: "" },
+  { label: "Work", hash: "work" },
+  { label: "About", hash: "about" },
+  { label: "Contact", hash: "contact" },
+] as const;
+const SECTION_LABELS = SECTIONS.map((s) => s.label);
+const TOTAL_SECTIONS = SECTIONS.length;
+const TRANSITION_MS = 900;
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
-  const [currentSection, setCurrentSection] = useState(0);
-  const [isAnimating, setIsAnimating]       = useState(false);
-  const [hoveredImage, setHoveredImage] = useState<"left" | "right" | null>(null);
+const sectionFromHash = () => {
+  if (typeof window === "undefined") return 0;
+  const hash = window.location.hash.replace(/^#/, "");
+  const idx = SECTIONS.findIndex((s) => s.hash !== "" && s.hash === hash);
+  return idx > 0 ? idx : 0;
+};
+
+const asElement = (target: EventTarget | null) => (target instanceof Element ? target : null);
+
+/** Panels that scroll on their own (chat, project deck) keep the wheel/touch/keys. */
+const inNativeScrollArea = (target: EventTarget | null) =>
+  !!asElement(target)?.closest('[role="dialog"], [data-native-scroll]');
+
+const isTypingTarget = (target: EventTarget | null) => {
+  const el = asElement(target) as HTMLElement | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+};
+
+export default function Index() {
+  const [currentSection, setCurrentSection] = useState(sectionFromHash);
+  const sectionRef = useRef(currentSection);
+  const lockedUntil = useRef(0);
+
+  const [projectsType, setProjectsType] = useState<Platform | null>(null);
+  const [isClosingProjects, setIsClosingProjects] = useState(false);
   const [section2Clicked, setSection2Clicked] = useState(false);
   const [section2SlidingIn, setSection2SlidingIn] = useState(false);
   const [hasReturnedFromProjects, setHasReturnedFromProjects] = useState(false);
-  const [projectsType, setProjectsType] = useState<"web" | "mobile" | null>(null);
-  const [isClosingProjects, setIsClosingProjects] = useState(false);
-  const totalSections = 4; // 0: Hero, 1: Projects, 2: About Me, 3: Contact
+
+  // While a platform is being opened or the deck is up, the page itself stays put
+  const deckOpenRef = useRef(false);
+  useEffect(() => {
+    deckOpenRef.current = projectsType !== null || section2Clicked;
+  }, [projectsType, section2Clicked]);
+
+  const goTo = useCallback((next: number) => {
+    const target = Math.min(TOTAL_SECTIONS - 1, Math.max(0, next));
+    const now = performance.now();
+    if (target === sectionRef.current || now < lockedUntil.current) return false;
+    lockedUntil.current = now + TRANSITION_MS;
+    sectionRef.current = target;
+    setCurrentSection(target);
+    return true;
+  }, []);
+
+  // ── Keep the URL hash in step with the section ──
+  useEffect(() => {
+    const { hash } = SECTIONS[currentSection];
+    if (window.location.hash.replace(/^#/, "") === hash) return;
+    const url = hash ? `#${hash}` : `${window.location.pathname}${window.location.search}`;
+    window.history.replaceState(null, "", url);
+  }, [currentSection]);
 
   useEffect(() => {
-    let touchStartY = 0;
-    const goTo = (next: number) => {
-      if (isAnimating) return;
-      const clamped = Math.min(totalSections - 1, Math.max(0, next));
-      if (clamped === currentSection) return;
-      setIsAnimating(true);
-      setCurrentSection(clamped);
-      setTimeout(() => setIsAnimating(false), 900);
-    };
+    const onHashChange = () => goTo(sectionFromHash());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [goTo]);
+
+  // ── Wheel, touch and keyboard navigation ──
+  useEffect(() => {
+    let lastWheelAt = 0;
+    let gestureUsed = false;
+    let touchStart: { x: number; y: number } | null = null;
+
     const onWheel = (e: WheelEvent) => {
+      if (inNativeScrollArea(e.target)) return;
       e.preventDefault();
-      if (e.deltaY > 30) goTo(currentSection + 1);
-      else if (e.deltaY < -30) goTo(currentSection - 1);
+      if (deckOpenRef.current) return;
+
+      // One gesture = one section: a trackpad's momentum tail can't skip ahead,
+      // a pause starts a new gesture.
+      const now = performance.now();
+      if (now - lastWheelAt > 180) gestureUsed = false;
+      lastWheelAt = now;
+      if (gestureUsed) return;
+
+      const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? window.innerHeight : 1;
+      const dy = e.deltaY * unit;
+      if (Math.abs(dy) < 24 || Math.abs(dy) < Math.abs(e.deltaX * unit)) return;
+      if (goTo(sectionRef.current + (dy > 0 ? 1 : -1))) gestureUsed = true;
     };
-    const onTouchStart = (e: TouchEvent) => { touchStartY = e.touches[0].clientY; };
-    const onTouchEnd   = (e: TouchEvent) => {
-      const d = touchStartY - e.changedTouches[0].clientY;
-      if (d > 40) goTo(currentSection + 1);
-      else if (d < -40) goTo(currentSection - 1);
+
+    const onTouchStart = (e: TouchEvent) => {
+      touchStart = inNativeScrollArea(e.target)
+        ? null
+        : { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!touchStart || deckOpenRef.current) return;
+      const dy = touchStart.y - e.changedTouches[0].clientY;
+      const dx = touchStart.x - e.changedTouches[0].clientX;
+      touchStart = null;
+      if (Math.abs(dy) < 48 || Math.abs(dy) < Math.abs(dx)) return;
+      goTo(sectionRef.current + (dy > 0 ? 1 : -1));
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (deckOpenRef.current || isTypingTarget(e.target) || inNativeScrollArea(e.target)) return;
+
+      const onControl = !!asElement(e.target)?.closest("button, a, [role='button']");
+      let next: number;
+      switch (e.key) {
+        case "ArrowDown":
+        case "PageDown":
+          next = sectionRef.current + 1;
+          break;
+        case "ArrowUp":
+        case "PageUp":
+          next = sectionRef.current - 1;
+          break;
+        case " ":
+          if (onControl) return; // let Space press the focused button
+          next = sectionRef.current + (e.shiftKey ? -1 : 1);
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = TOTAL_SECTIONS - 1;
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+      goTo(next);
+    };
+
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchend",   onTouchEnd,   { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchend",   onTouchEnd);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [currentSection, isAnimating]);
+  }, [goTo]);
 
-  useEffect(() => {
-    const bg = bgRef.current;
-    if (!bg) return;
-    let raf: number;
-    const t0 = Date.now();
-    function tick() {
-      const t = (Date.now() - t0) / 1000;
-      const p = (Math.sin(t * (Math.PI / 6)) + 1) / 2;
-      const r = Math.round(2 + p * 2.5);
-      const g = Math.round(8 + p * 4.5);
-      const b = Math.round(24 + p * 8);
-      bg.style.background = `radial-gradient(ellipse 100% 85% at 50% 45%, rgb(${r + 4},${g + 12},${b + 28}) 0%, rgb(${r},${g},${b}) 55%, #020817 100%)`;
-      raf = requestAnimationFrame(tick);
-    }
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  // Pixel detection for hover
-  useEffect(() => {
-    const loadImages = async () => {
-      try {
-        const leftImg = leftImgRef.current;
-        const rightImg = rightImgRef.current;
-        if (!leftImg || !rightImg) return;
-
-        await new Promise((resolve, reject) => {
-          leftImg.onload = resolve;
-          leftImg.onerror = reject;
-          leftImg.src = "/left.png";
-          leftImg.crossOrigin = "anonymous";
-        });
-
-        await new Promise((resolve, reject) => {
-          rightImg.onload = resolve;
-          rightImg.onerror = reject;
-          rightImg.src = "/right.png";
-          rightImg.crossOrigin = "anonymous";
-        });
-
-        const leftCanvas = leftCanvasRef.current;
-        const rightCanvas = rightCanvasRef.current;
-        if (leftCanvas && rightCanvas) {
-          leftCanvas.width = leftImg.width;
-          leftCanvas.height = leftImg.height;
-          rightCanvas.width = rightImg.width;
-          rightCanvas.height = rightImg.height;
-
-          const leftCtx = leftCanvas.getContext("2d", { willReadFrequently: true });
-          const rightCtx = rightCanvas.getContext("2d", { willReadFrequently: true });
-          if (leftCtx && rightCtx) {
-            leftCtx.drawImage(leftImg, 0, 0);
-            rightCtx.drawImage(rightImg, 0, 0);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load images:", err);
-      }
-    };
-
-    loadImages();
-  }, []);
-
-  const isPixelTransparent = (canvas: HTMLCanvasElement | null, x: number, y: number): boolean => {
-    if (!canvas) return true;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return true;
-    try {
-      const imageData = ctx.getImageData(x, y, 1, 1);
-      return imageData.data[3] < 128;
-    } catch {
-      return true;
-    }
-  };
-
-  const handleMouseMoveSection2 = (e: React.MouseEvent<HTMLDivElement>) => {
-    const section = section2Ref.current;
-    if (!section) return;
-
-    const rect = section.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const leftCanvas = leftCanvasRef.current;
-    const rightCanvas = rightCanvasRef.current;
-
-    if (!leftCanvas || !rightCanvas) return;
-
-    const leftImgX = Math.round((x / (rect.width * 0.75)) * leftCanvas.width);
-    const leftImgY = Math.round((y / rect.height) * leftCanvas.height);
-
-    const rightStart = rect.width * (1 - 0.78);
-    const rightImgX = Math.round(((x - rightStart) / (rect.width * 0.78)) * rightCanvas.width);
-    const rightImgY = Math.round((y / rect.height) * rightCanvas.height);
-
-    const leftTransparent = isPixelTransparent(leftCanvas, leftImgX, leftImgY);
-    const rightTransparent = isPixelTransparent(rightCanvas, rightImgX, rightImgY);
-
-    if (!leftTransparent) {
-      setHoveredImage("left");
-    } else if (!rightTransparent) {
-      setHoveredImage("right");
-    } else {
-      setHoveredImage(null);
-    }
-  };
-
-  const handleMouseLeaveSection2 = () => {
-    setHoveredImage(null);
-  };
-
-  const handleSection2Click = () => {
-    if (hoveredImage === "left") {
+  // ── Platform deck: split images fly out, deck opens; closing flies them back in ──
+  const openProjects = useCallback(
+    (platform: Platform) => {
+      if (deckOpenRef.current) return;
+      deckOpenRef.current = true;
       setSection2Clicked(true);
-      setTimeout(() => setProjectsType("web"), 450);
-    } else if (hoveredImage === "right") {
-      setSection2Clicked(true);
-      setTimeout(() => setProjectsType("mobile"), 450);
-    }
-  };
+      window.setTimeout(() => setProjectsType(platform), 450);
+    },
+    [],
+  );
 
-  const closeProjectsModal = () => {
+  const closeProjectsModal = useCallback(() => {
     setIsClosingProjects(true);
     setSection2Clicked(false);
     setSection2SlidingIn(true);
     setHasReturnedFromProjects(true);
-    setHoveredImage(null);
-    setTimeout(() => {
+    window.setTimeout(() => {
       setProjectsType(null);
       setIsClosingProjects(false);
     }, 400);
-    setTimeout(() => {
+    window.setTimeout(() => {
       setSection2SlidingIn(false);
     }, 900);
+  }, []);
+
+  const navigate = useCallback(
+    (idx: number) => {
+      if (projectsType) closeProjectsModal();
+      goTo(idx);
+    },
+    [projectsType, closeProjectsModal, goTo],
+  );
+
+  const sectionStyle = (idx: number): React.CSSProperties => {
+    const active = currentSection === idx;
+    return {
+      position: "absolute",
+      inset: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      opacity: active ? 1 : 0,
+      transform: active
+        ? "translateY(0px) scale(1)"
+        : `translateY(${currentSection > idx ? -70 : 70}px) scale(0.96)`,
+      // A touch of depth-of-field while sections cross
+      filter: active ? "none" : "blur(8px)",
+      transition: `opacity 0.9s ${EASE}, transform 0.9s ${EASE}, filter 0.9s ${EASE}, visibility 0s linear ${active ? "0s" : "0.9s"}`,
+      visibility: active ? "visible" : "hidden",
+      pointerEvents: active ? "auto" : "none",
+      zIndex: active ? 20 : 5,
+    };
   };
-
-  const getTransform = (idx: number) => {
-    if (currentSection === idx) return "translateY(0px) scale(1)";
-    if (currentSection > idx)   return "translateY(-70px) scale(0.96)";
-    return "translateY(70px) scale(0.96)";
-  };
-
-  const sectionStyle = (idx: number): React.CSSProperties => ({
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    opacity: currentSection === idx ? 1 : 0,
-    transform: getTransform(idx),
-    transition: "opacity 0.75s cubic-bezier(0.4,0,0.2,1), transform 0.75s cubic-bezier(0.4,0,0.2,1)",
-    pointerEvents: currentSection === idx ? "auto" : "none",
-    zIndex: currentSection === idx ? 20 : 5,
-    willChange: "opacity, transform",
-  });
-
-  const activeProjects = projectsType === "web" ? WEB_PROJECTS : MOBILE_PROJECTS;
 
   return (
-    <div className="fixed inset-0 w-screen h-screen overflow-hidden font-sans">
+    <main className="fixed inset-0 overflow-hidden bg-[#020817] font-sans text-slate-200">
       <CustomCursor />
-      <div ref={bgRef} className="absolute inset-0" style={{ background: "#020817", zIndex: 0 }} />
+
+      {/* Breathing navy backdrop */}
+      <div className="absolute inset-0 z-0 bg-breathe-a" aria-hidden="true" />
+      <div className="absolute inset-0 z-0 bg-breathe-b" aria-hidden="true" />
 
       {/* ── SECTION 1: HERO (PREMIUM CINEMATIC DUAL SPOTLIGHT HERO) ── */}
-      <div style={sectionStyle(0)}>
-        <HeroSection
-          isActive={currentSection === 0}
-          onExploreClick={() => {
-            if (!isAnimating) {
-              setIsAnimating(true);
-              setCurrentSection(1);
-              setTimeout(() => setIsAnimating(false), 900);
-            }
-          }}
-        />
-      </div>
+      <section aria-label="Home" style={sectionStyle(0)}>
+        <HeroSection isActive={currentSection === 0} onExploreClick={() => goTo(1)} />
+      </section>
 
       {/* ── SECTION 2: WEB VS MOBILE SPLIT SHOWCASE ── */}
-      <div
-        ref={section2Ref}
-        onMouseMove={handleMouseMoveSection2}
-        onMouseLeave={handleMouseLeaveSection2}
-        onClick={handleSection2Click}
-        style={{
-          ...sectionStyle(1),
-          cursor: hoveredImage === "left" || hoveredImage === "right" ? "pointer" : "default",
-        }}
-      >
-        {/* Left (Web) Showcase */}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            backgroundImage: "url('/left.png')",
-            backgroundSize: "75% 100%",
-            backgroundPosition: "left",
-            backgroundRepeat: "no-repeat",
-            animation: section2Clicked
-              ? "slideOutLeft 5s cubic-bezier(0.22,0.62,0.36,1) forwards"
-              : section2SlidingIn
-              ? "slideInLeft 0.9s cubic-bezier(0.22,1,0.36,1) both"
-              : currentSection === 1 && !hasReturnedFromProjects
-              ? "slideFromBottom 0.9s cubic-bezier(0.22,1,0.36,1) 0.1s both"
-              : "none",
-            zIndex: 4,
-            pointerEvents: "none",
-            filter:
-              hoveredImage === "left"
-                ? "brightness(1.18) drop-shadow(0 0 30px rgba(0,200,225,0.35))"
-                : "brightness(0.95)",
-            transform: hoveredImage === "left" ? "scale(1.03)" : "scale(1)",
-            transition: "filter 0.35s ease-out, transform 0.35s ease-out",
-          }}
+      <section aria-label="Work" style={sectionStyle(1)}>
+        <WorkShowcase
+          isActive={currentSection === 1}
+          clicked={section2Clicked}
+          slidingIn={section2SlidingIn}
+          hasReturned={hasReturnedFromProjects}
+          webCount={WEB_PROJECTS.length}
+          mobileCount={MOBILE_PROJECTS.length}
+          onSelect={openProjects}
         />
-
-        {/* Right (Mobile) Showcase */}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            backgroundImage: "url('/right.png')",
-            backgroundSize: "78% 100%",
-            backgroundPosition: "right",
-            backgroundRepeat: "no-repeat",
-            mixBlendMode: "darken",
-            animation: section2Clicked
-              ? "slideOutRight 5s cubic-bezier(0.22,0.62,0.36,1) forwards"
-              : section2SlidingIn
-              ? "slideInRight 0.9s cubic-bezier(0.22,1,0.36,1) both"
-              : currentSection === 1 && !hasReturnedFromProjects
-              ? "slideFromTop 0.9s cubic-bezier(0.22,1,0.36,1) 0.25s both"
-              : "none",
-            zIndex: 3,
-            pointerEvents: "none",
-            filter:
-              hoveredImage === "right"
-                ? "brightness(1.18) drop-shadow(0 0 30px rgba(0,200,225,0.35))"
-                : "brightness(0.95)",
-            transform: hoveredImage === "right" ? "scale(1.03)" : "scale(1)",
-            transition: "filter 0.35s ease-out, transform 0.35s ease-out",
-          }}
-        />
-
-        {/* Hidden images & canvases for pixel detection */}
-        <img ref={leftImgRef} style={{ display: "none" }} alt="left" />
-        <img ref={rightImgRef} style={{ display: "none" }} alt="right" />
-        <canvas ref={leftCanvasRef} style={{ display: "none" }} />
-        <canvas ref={rightCanvasRef} style={{ display: "none" }} />
-      </div>
+      </section>
 
       {/* ── SECTION 3: ABOUT ME (FOUNDER SHOWCASE) ── */}
-      <div style={{ ...sectionStyle(2) }}>
-        <AboutSection
-          onContactClick={() => {
-            if (!isAnimating) {
-              setIsAnimating(true);
-              setCurrentSection(3);
-              setTimeout(() => setIsAnimating(false), 900);
-            }
-          }}
-        />
-      </div>
+      <section aria-label="About" style={sectionStyle(2)}>
+        <AboutSection isActive={currentSection === 2} onContactClick={() => goTo(3)} />
+      </section>
 
       {/* ── SECTION 4: LET'S CREATE TOGETHER / CONTACT ── */}
-      <div style={{ ...sectionStyle(3) }}>
-        <div className="relative max-w-2xl mx-auto px-6 text-center z-10">
-          <h2
-            className="text-white mb-4 leading-tight"
-            style={{
-              fontFamily: "'Italiana', serif",
-              fontSize: "clamp(2.4rem, 6vw, 4.5rem)",
-              textShadow: "0 0 25px rgba(0, 200, 225, 0.35)",
-            }}
-          >
-            Let's Create <span className="text-cyan-300">Together</span>
-          </h2>
+      <section aria-label="Contact" style={sectionStyle(3)}>
+        <ContactSection isActive={currentSection === 3} onViewWork={() => goTo(1)} onBackToTop={() => goTo(0)} />
+      </section>
 
-          <p
-            className="text-slate-400 mx-auto mb-8 leading-relaxed font-sans"
-            style={{ fontSize: "clamp(1rem, 2vw, 1.2rem)" }}
-          >
-            Reach out to architect high-performance web platforms and bespoke mobile applications built for modern scale.
-          </p>
+      <SiteChrome current={currentSection} labels={SECTION_LABELS} onNavigate={navigate} />
 
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <a
-              href="mailto:contact@ceylonsoft.com"
-              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold font-mono text-sm tracking-wider shadow-[0_0_20px_rgba(0,200,225,0.3)] hover:shadow-[0_0_30px_rgba(0,200,225,0.5)] hover:scale-105 transition-all"
-            >
-              <span>INITIATE PROJECT</span>
-              <ArrowRight className="w-4 h-4" />
-            </a>
-
-            <button
-              onClick={() => {
-                if (!isAnimating) {
-                  setIsAnimating(true);
-                  setCurrentSection(1);
-                  setTimeout(() => setIsAnimating(false), 900);
-                }
-              }}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/[0.03] border border-cyan-400/20 text-cyan-300 font-mono text-sm tracking-wider hover:bg-cyan-950/40 hover:border-cyan-400/40 transition-all"
-            >
-              <Layers className="w-4 h-4 text-cyan-400" />
-              <span>EXPLORE SHOWCASE</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── DOT NAVIGATION (4 SECTIONS) ── */}
-      <div
-        className="fixed right-6 top-1/2 z-50 flex flex-col gap-3.5"
-        style={{ transform: "translateY(-50%)" }}
-      >
-        {[0, 1, 2, 3].map((i) => (
-          <button
-            key={i}
-            aria-label={`Go to section ${i + 1}`}
-            onClick={() => {
-              if (!isAnimating && i !== currentSection) {
-                setIsAnimating(true);
-                setCurrentSection(i);
-                setTimeout(() => setIsAnimating(false), 900);
-              }
-            }}
-            style={{
-              width: i === currentSection ? 10 : 6,
-              height: i === currentSection ? 10 : 6,
-              borderRadius: "50%",
-              background: i === currentSection ? "#00F2FF" : "rgba(255,255,255,0.25)",
-              border: i === currentSection ? "none" : "1px solid rgba(255,255,255,0.15)",
-              boxShadow: i === currentSection ? "0 0 10px #00F2FF" : "none",
-              transition: "all 0.4s cubic-bezier(0.4,0,0.2,1)",
-              cursor: "pointer",
-              padding: 0,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* ── 3D PROJECTS MODAL (Smooth Luxury Deck Deal + Sequential Laser Scanner) ── */}
+      {/* ── 3D PROJECTS DECK (Smooth Luxury Deck Deal + Sequential Laser Scanner) ── */}
       {projectsType && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(2, 6, 18, 0.98)",
-            zIndex: 100,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            animation: isClosingProjects ? "fadeOut 0.4s ease-out" : "fadeIn 0.6s ease-out",
-            backdropFilter: "blur(14px)",
-          }}
-        >
-          {/* Top-Right Close Button */}
-          <button
-            onClick={closeProjectsModal}
-            className="absolute top-6 right-6 z-50 p-2.5 rounded-full bg-cyan-950/60 border border-cyan-400/25 text-cyan-300 hover:text-white hover:border-cyan-400 hover:scale-110 transition-all shadow-lg"
-            aria-label="Close projects modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
-          <div
-            style={{
-              width: "100vw",
-              minHeight: "100vh",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "flex-start",
-              paddingTop: "4rem",
-              paddingBottom: "5rem",
-              animation: "popIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)",
-              overflowY: "auto",
-            }}
-          >
-            {/* Clean Section Title */}
-            <h1
-              style={{
-                textAlign: "center",
-                color: "#FFFFFF",
-                fontFamily: "'Italiana', serif",
-                fontSize: "clamp(2rem, 5vw, 3.6rem)",
-                letterSpacing: "0.03em",
-                textShadow: "0 0 25px rgba(0, 200, 225, 0.35)",
-                marginBottom: "2.5rem",
-              }}
-            >
-              {projectsType === "web" ? "Web Systems & Platforms" : "Mobile Applications"}
-            </h1>
-
-            {/* Stage-Dealt 3D Project Cards Container */}
-            <div
-              style={{
-                position: "relative",
-                width: "100%",
-                minHeight: "560px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "1rem",
-                perspective: 1200,
-                transformStyle: "preserve-3d",
-              }}
-            >
-              {activeProjects.map((project, idx) => {
-                const total = activeProjects.length;
-                const cardSpacing = 370;
-                // Dynamically centers any number of cards (e.g. 5 for Web, 2 for Mobile)
-                const centerOffset = (idx - (total - 1) / 2) * cardSpacing;
-
-                return (
-                  <motion.div
-                    key={project.id}
-                    initial={{
-                      x: 0,
-                      scale: 0.8,
-                      opacity: 0,
-                      rotateZ: (idx - (total - 1) / 2) * 3,
-                    }}
-                    animate={{
-                      x: centerOffset,
-                      scale: 1,
-                      opacity: 1,
-                      rotateZ: 0,
-                    }}
-                    transition={{
-                      duration: 1.4,
-                      ease: [0.16, 1, 0.3, 1],
-                      delay: 0.15 + idx * 0.18,
-                    }}
-                    style={{
-                      position: "absolute",
-                      width: "350px",
-                      height: "520px",
-                      zIndex: 10 - Math.abs(idx - Math.floor(total / 2)),
-                      transformStyle: "preserve-3d",
-                    }}
-                  >
-                    <ProjectCard3D project={project} index={idx} />
-                  </motion.div>
-                );
-              })}
-            </div>
-
-            {/* Bottom Change Platform CTA Button */}
-            <button
-              onClick={closeProjectsModal}
-              style={{
-                position: "fixed",
-                bottom: "2.5rem",
-                left: "50%",
-                transform: "translateX(-50%)",
-                background: "linear-gradient(135deg, rgba(0, 200, 225, 0.15), rgba(2, 43, 105, 0.2))",
-                border: "1.5px solid #00EEFF",
-                color: "#00EEFF",
-                padding: "0.75rem 2.2rem",
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "0.95rem",
-                fontFamily: "'Italiana', serif",
-                fontWeight: "bold",
-                letterSpacing: "0.15em",
-                transition: "all 0.3s ease-out",
-                boxShadow: "0 0 16px rgba(0, 200, 225, 0.25)",
-                zIndex: 60,
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background =
-                  "linear-gradient(135deg, rgba(0, 200, 225, 0.25), rgba(2, 43, 105, 0.3))";
-                e.currentTarget.style.boxShadow = "0 0 25px rgba(0, 200, 225, 0.5)";
-                e.currentTarget.style.transform = "translateX(-50%) scale(1.05)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background =
-                  "linear-gradient(135deg, rgba(0, 200, 225, 0.15), rgba(2, 43, 105, 0.2))";
-                e.currentTarget.style.boxShadow = "0 0 16px rgba(0, 200, 225, 0.25)";
-                e.currentTarget.style.transform = "translateX(-50%) scale(1)";
-              }}
-            >
-              CHANGE PLATFORM
-            </button>
-          </div>
-        </div>
+        <ProjectDeck
+          type={projectsType}
+          projects={projectsType === "web" ? WEB_PROJECTS : MOBILE_PROJECTS}
+          isClosing={isClosingProjects}
+          onClose={closeProjectsModal}
+        />
       )}
 
-      {/* ── LEFT-EDGE VERTICAL DYNAMIC ISLAND (Always on top across all sections & project deck) ── */}
-      <VerticalDynamicIsland
-        currentSection={currentSection}
-        projectsType={projectsType}
-        onNavigate={(idx) => {
-          if (projectsType) {
-            closeProjectsModal();
-          }
-          if (!isAnimating && idx !== currentSection) {
-            setIsAnimating(true);
-            setCurrentSection(idx);
-            setTimeout(() => setIsAnimating(false), 900);
-          }
-        }}
-      />
+      {/* Film grain over everything but Pixel and the cursor */}
+      <div className="grain z-[105]" aria-hidden="true" />
 
-      <style>{`
-        @keyframes bounce {
-          0%, 100% { transform: translateX(-50%) translateY(0); opacity: 0.8; }
-          50%       { transform: translateX(-50%) translateY(6px); opacity: 0.3; }
-        }
-        @keyframes heroZoomIn {
-          0%   { opacity: 0; transform: scale(0.97) translateY(-75px); }
-          100% { opacity: 1; transform: scale(1) translateY(-65px); }
-        }
-        @keyframes slideFromBottom {
-          0%   { opacity: 0; transform: translateY(80px); }
-          100% { opacity: 1; transform: translateY(0px); }
-        }
-        @keyframes slideFromTop {
-          0%   { opacity: 0; transform: translateY(-80px); }
-          100% { opacity: 1; transform: translateY(0px); }
-        }
-        @keyframes slideOutLeft {
-          0%   { opacity: 1; transform: translateX(0); }
-          100% { opacity: 0; transform: translateX(-150%); }
-        }
-        @keyframes slideOutRight {
-          0%   { opacity: 1; transform: translateX(0); }
-          100% { opacity: 0; transform: translateX(150%); }
-        }
-        @keyframes slideInLeft {
-          0%   { opacity: 0; transform: translateX(-150%); }
-          100% { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes slideInRight {
-          0%   { opacity: 0; transform: translateX(150%); }
-          100% { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes fadeIn {
-          0%   { opacity: 0; }
-          100% { opacity: 1; }
-        }
-        @keyframes fadeOut {
-          0%   { opacity: 1; }
-          100% { opacity: 0; }
-        }
-        @keyframes popIn {
-          0%   { opacity: 0; transform: scale(0.85); }
-          100% { opacity: 1; transform: scale(1); }
-        }
-      `}</style>
-    </div>
+      {/* ── LEFT-EDGE VERTICAL DYNAMIC ISLAND (Always on top across all sections & project deck) ── */}
+      <VerticalDynamicIsland currentSection={currentSection} projectsType={projectsType} onNavigate={navigate} />
+    </main>
   );
 }

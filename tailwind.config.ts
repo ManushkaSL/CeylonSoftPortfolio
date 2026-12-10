@@ -13,7 +13,19 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ["Geist", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        mono: ['"Geist Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        display: ["Italiana", "ui-serif", "Georgia", "serif"],
+      },
+      screens: {
+        // Laptops with short viewports (e.g. 1366×768 minus browser chrome)
+        short: { raw: "(max-height: 760px)" },
+      },
       colors: {
+        ink: "#020817",
+        ice: "#EAFBFF",
+        signal: "#00EEFF",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

@@ -1,16 +1,32 @@
 import React, { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 
 interface HeroSectionProps {
   isActive: boolean;
   onExploreClick: () => void;
 }
 
-const HEADING_WORDS = ["WE", "BUILD", "DIGITAL", "EXPERIENCES"];
+const HEADING_LINES = [["WE", "BUILD", "DIGITAL"], ["EXPERIENCES"]];
+const REFLECTED_LINE = HEADING_LINES[HEADING_LINES.length - 1].join(" ");
 const SUBTITLE_TEXT = "Where Performance Meets Design.";
 
+// Subtitle split into words of indexed characters, so lines only wrap between words
+const SUBTITLE_WORDS = (() => {
+  let idx = 0;
+  return SUBTITLE_TEXT.split(" ").map((word) => word.split("").map((char) => ({ char, idx: idx++ })));
+})();
+
+const HEADING_STYLE: React.CSSProperties = {
+  fontSize: "clamp(2.6rem, 6.6vw, 7.25rem)",
+  lineHeight: 1.04,
+  letterSpacing: "0.02em",
+};
+// Pulls the baseline down so the letters stand just above the horizon
+// (mirrored by the reflection so the two stay symmetric)
+const HORIZON_PULL = "-0.1em";
+
 export const HeroSection: React.FC<HeroSectionProps> = ({ isActive, onExploreClick }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const subtitleRef = useRef<HTMLDivElement>(null);
+  const subtitleRef = useRef<HTMLParagraphElement>(null);
 
   // Left & Right Conic and Linear elements for the signature dual fan spotlights
   const leftConicRef = useRef<HTMLDivElement>(null);
@@ -22,23 +38,49 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ isActive, onExploreCli
   const centerBloomRef = useRef<HTMLDivElement>(null);
   const atmGlowRef = useRef<HTMLDivElement>(null);
 
-  // Mouse normalized coordinates (0 to 1)
-  const mouseNorm = useRef({ x: 0.5, y: 0.45 });
-  const isHoveringHero = useRef(false);
-
   // State for subtitle proximity illumination
   const [subtitleProximity, setSubtitleProximity] = useState<{ [key: number]: number }>({});
 
-  // Detect reduced motion
-  const [isReducedMotion, setIsReducedMotion] = useState(false);
+  // ── IGNITION SEQUENCE ──
+  // Every time the hero becomes active: lights fade up while the fan focuses,
+  // the horizon draws outward from the centre, then the words rise into place.
+  const [lit, setLit] = useState(false);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [hasRevealed, setHasRevealed] = useState(false);
 
   useEffect(() => {
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setIsReducedMotion(motionQuery.matches);
-    const handler = (e: MediaQueryListEvent) => setIsReducedMotion(e.matches);
-    motionQuery.addEventListener("change", handler);
-    return () => motionQuery.removeEventListener("change", handler);
+    // Hold the heading back until the display font is in, so the reveal never swaps fonts mid-motion
+    let done = false;
+    const finish = () => {
+      if (!done) {
+        done = true;
+        setFontsReady(true);
+      }
+    };
+    const fallback = window.setTimeout(finish, 1500);
+    const fonts = document.fonts;
+    if (fonts?.load) {
+      Promise.all([fonts.load('1em "Italiana"'), fonts.load('1em "Geist Mono"')]).then(finish, finish);
+    } else {
+      finish();
+    }
+    return () => window.clearTimeout(fallback);
   }, []);
+
+  useEffect(() => {
+    if (!isActive) {
+      setLit(false);
+      return;
+    }
+    const id = window.setTimeout(() => setLit(true), 80);
+    return () => window.clearTimeout(id);
+  }, [isActive]);
+
+  const revealing = lit && fontsReady;
+  useEffect(() => {
+    if (revealing) setHasRevealed(true);
+  }, [revealing]);
+  const revealClass = revealing ? "is-revealing" : hasRevealed ? "" : "is-waiting";
 
   // ── SIGNATURE DUAL SPOTLIGHT FAN ANIMATION ──
   // 1. On load: lights start spread wide (~250° / 180°+ wash) and smoothly focus down to fan beam (~165°) over 2.8s.
@@ -115,26 +157,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ isActive, onExploreCli
     return () => cancelAnimationFrame(animFrame);
   }, [isActive]);
 
-  // Handle mouse move across Hero section
-  const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const rect = container.getBoundingClientRect();
-    const normX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-
-    mouseNorm.current = { x: normX, y: normY };
-    isHoveringHero.current = true;
-  };
-
-  const handleHeroMouseLeave = () => {
-    isHoveringHero.current = false;
-    mouseNorm.current = { x: 0.5, y: 0.45 };
-  };
-
   // ── Interactive Subtitle: Proximity Cyan Illumination ──
-  const handleSubtitleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleSubtitleMouseMove = (e: React.MouseEvent<HTMLParagraphElement>) => {
     const subtitle = subtitleRef.current;
     if (!subtitle) return;
 
@@ -147,8 +171,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ isActive, onExploreCli
       const charCenterX = charRect.left + charRect.width / 2;
       const dist = Math.abs(e.clientX - charCenterX);
 
-      if (dist < 75) {
-        const factor = Math.cos((dist / 75) * (Math.PI / 2));
+      if (dist < 90) {
+        const factor = Math.cos((dist / 90) * (Math.PI / 2));
         newProximity[idx] = Math.max(0, factor);
       } else {
         newProximity[idx] = 0;
@@ -164,74 +188,56 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ isActive, onExploreCli
 
   return (
     <div
-      ref={containerRef}
-      onMouseMove={handleHeroMouseMove}
-      onMouseLeave={handleHeroMouseLeave}
-      className="relative w-full h-full flex items-center justify-center overflow-hidden select-none"
+      className="relative w-full h-full overflow-hidden select-none"
       style={{
         background:
           "radial-gradient(ellipse 100% 85% at 50% 45%, #081E46 0%, #041028 50%, #020817 100%)",
       }}
     >
-      {/* ── Wide Symmetrical Dual Conic Fan Spotlights ── */}
-      {/* Center 50% 50% with height 100% ensures the 270deg ray is strictly at Y = 50% */}
-      <div
-        ref={leftConicRef}
-        className="absolute inset-y-0 left-0 w-1/2 pointer-events-none z-[1]"
-        style={{
-          transform: "scaleX(-1)",
-          willChange: "background",
-        }}
-        aria-hidden="true"
-      />
-      <div
-        ref={rightConicRef}
-        className="absolute inset-y-0 right-0 w-1/2 pointer-events-none z-[1]"
-        style={{
-          willChange: "background",
-        }}
-        aria-hidden="true"
-      />
+      {/* ── Lights: fade up on ignition while the fan focuses ── */}
+      <div className={cn("hero-lights absolute inset-0 pointer-events-none", lit && "is-on")} aria-hidden="true">
+        {/* Wide Symmetrical Dual Conic Fan Spotlights */}
+        {/* Center 50% 50% with height 100% ensures the 270deg ray is strictly at Y = 50% */}
+        <div
+          ref={leftConicRef}
+          className="absolute inset-y-0 left-0 w-1/2 z-[1]"
+          style={{ transform: "scaleX(-1)", willChange: "background" }}
+        />
+        <div ref={rightConicRef} className="absolute inset-y-0 right-0 w-1/2 z-[1]" style={{ willChange: "background" }} />
 
-      {/* Layered Vertical Linear Darkening Masks */}
-      <div
-        ref={leftLinearRef}
-        className="absolute inset-y-0 left-0 w-1/2 pointer-events-none z-[2]"
-        aria-hidden="true"
-      />
-      <div
-        ref={rightLinearRef}
-        className="absolute inset-y-0 right-0 w-1/2 pointer-events-none z-[2]"
-        aria-hidden="true"
-      />
+        {/* Layered Vertical Linear Darkening Masks */}
+        <div ref={leftLinearRef} className="absolute inset-y-0 left-0 w-1/2 z-[2]" />
+        <div ref={rightLinearRef} className="absolute inset-y-0 right-0 w-1/2 z-[2]" />
 
-      {/* ── Central Atmospheric Convergence Bloom Behind Heading ── */}
-      <div
-        ref={centerBloomRef}
-        className="absolute top-[44%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-screen max-w-[1400px] h-[340px] pointer-events-none z-[2] blur-[55px] will-change-transform"
-        style={{
-          background:
-            "radial-gradient(ellipse 85% 55% at 50% 44%, rgba(0, 238, 255, 0.25) 0%, rgba(0, 119, 182, 0.16) 40%, rgba(4, 18, 48, 0.6) 70%, transparent 85%)",
-          mixBlendMode: "screen",
-        }}
-        aria-hidden="true"
-      />
+        {/* Central Atmospheric Convergence Bloom Behind Heading */}
+        <div
+          ref={centerBloomRef}
+          className="absolute top-[44%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-screen max-w-[1400px] h-[340px] z-[2] blur-[55px]"
+          style={{
+            background:
+              "radial-gradient(ellipse 85% 55% at 50% 44%, rgba(0, 238, 255, 0.25) 0%, rgba(0, 119, 182, 0.16) 40%, rgba(4, 18, 48, 0.6) 70%, transparent 85%)",
+            mixBlendMode: "screen",
+          }}
+        />
 
-      {/* ── Soft Atmospheric Ambient Glow ── */}
-      <div
-        ref={atmGlowRef}
-        className="absolute inset-0 pointer-events-none z-[2] transition-opacity duration-700"
-        style={{
-          background:
-            "radial-gradient(circle 520px at 50% 45%, rgba(0, 238, 255, 0.08) 0%, rgba(0, 119, 182, 0.05) 45%, transparent 75%)",
-        }}
-        aria-hidden="true"
-      />
+        {/* Soft Atmospheric Ambient Glow */}
+        <div
+          ref={atmGlowRef}
+          className="absolute inset-0 z-[2]"
+          style={{
+            background:
+              "radial-gradient(circle 520px at 50% 45%, rgba(0, 238, 255, 0.08) 0%, rgba(0, 119, 182, 0.05) 45%, transparent 75%)",
+          }}
+        />
+      </div>
 
-      {/* ── PERFECT RAZOR-SHARP HORIZONTAL HORIZON LINE ── */}
+      {/* ── PERFECT RAZOR-SHARP HORIZONTAL HORIZON LINE (draws outward from the centre) ── */}
       {/* Placed at top-1/2 -translate-y-1/2 (50% Y), precisely matching the 270deg spotlight baseline */}
       <div
-        className="absolute top-1/2 -translate-y-1/2 inset-x-0 h-[1.5px] pointer-events-none z-[3]"
+        className={cn(
+          "absolute top-1/2 -translate-y-1/2 inset-x-0 h-[1.5px] pointer-events-none z-[3] transition-transform duration-[1600ms] ease-[cubic-bezier(0.65,0,0.35,1)]",
+          lit ? "scale-x-100" : "scale-x-0",
+        )}
         style={{
           background:
             "linear-gradient(90deg, transparent 0%, rgba(0, 238, 255, 0.3) 15%, #00EEFF 50%, rgba(0, 238, 255, 0.3) 85%, transparent 100%)",
@@ -250,137 +256,114 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ isActive, onExploreCli
         aria-hidden="true"
       />
 
-      {/* ── Main Hero Content ── */}
-      <div
-        className="relative flex flex-col items-center text-center px-4 w-full z-10"
-        style={{
-          transform: "translateY(-65px)",
-          animation: "heroZoomIn 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both",
-        }}
-      >
-        {/* ── Main Heading: Clean, Reliable Plain Text ── */}
+      {/* ── Main Heading: stands exactly on the horizon ── */}
+      <div className="absolute inset-x-0 bottom-1/2 z-10 flex justify-center px-4">
         <h1
-          className="leading-tight select-none cursor-default"
-          style={{
-            fontFamily: "'Italiana', serif",
-            fontSize: "clamp(2.5rem, 8.5vw, 5.8rem)",
-            maxWidth: "1200px",
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: "0.28em",
-          }}
+          data-cursor="heading"
+          aria-label="We build digital experiences"
+          className="hero-heading font-display text-center cursor-default"
+          style={{ ...HEADING_STYLE, marginBottom: HORIZON_PULL }}
         >
-          {HEADING_WORDS.map((word) => (
-            <span
-              key={word}
-              style={{
-                background: "linear-gradient(180deg, #FFFFFF 15%, #E2F5FF 55%, #88E2FF 100%)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-                backgroundClip: "text",
-                display: "inline-block",
-                filter:
-                  "drop-shadow(0 0 20px rgba(0, 200, 225, 0.35)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.95))",
-                WebkitTextStrokeWidth: "1px",
-                WebkitTextStrokeColor: "rgba(255, 255, 255, 0.4)",
-                letterSpacing: "0.03em",
-              }}
-            >
-              {word}
+          {HEADING_LINES.map((line, lineIdx) => (
+            <span key={lineIdx} className="flex flex-wrap justify-center gap-x-[0.28em]">
+              {line.map((word, wordIdx) => {
+                const order = HEADING_LINES.slice(0, lineIdx).flat().length + wordIdx;
+                return (
+                  <span key={word} className="hero-word-mask" aria-hidden="true">
+                    <span className={cn("hero-word", revealClass)} style={{ animationDelay: `${0.3 + order * 0.1}s` }}>
+                      {word}
+                    </span>
+                  </span>
+                );
+              })}
             </span>
           ))}
         </h1>
+      </div>
 
-        {/* ── Interactive Subtitle: Proximity Cyan Illumination ── */}
-        <div
+      {/* ── Reflection of the last line on the glossy floor ── */}
+      <div
+        className={cn("hero-reflection absolute inset-x-0 top-1/2 z-[4] flex justify-center px-4 pointer-events-none", lit && "is-on")}
+        aria-hidden="true"
+      >
+        <span
+          className="font-display hero-word-reflect"
+          style={{ ...HEADING_STYLE, marginTop: HORIZON_PULL, transform: "scaleY(-1)" }}
+        >
+          {REFLECTED_LINE}
+        </span>
+      </div>
+
+      {/* ── Below the horizon: tagline + description ── */}
+      <div
+        className="absolute inset-x-0 z-10 flex flex-col items-center gap-5 px-6 text-center"
+        style={{ top: "calc(50% + clamp(4rem, 11vh, 7.5rem))" }}
+      >
+        {/* Interactive Subtitle: Proximity Cyan Illumination */}
+        <p
           ref={subtitleRef}
           onMouseMove={handleSubtitleMouseMove}
           onMouseLeave={handleSubtitleMouseLeave}
           data-cursor="crosshair"
-          className="mt-6 cursor-default py-1 px-4 rounded-lg select-none"
+          className={cn("hero-fade cursor-default py-2 font-mono uppercase", revealClass)}
           style={{
-            fontFamily: "'Jersey 10', sans-serif",
-            fontSize: "clamp(1.15rem, 2.5vw, 2.3rem)",
-            letterSpacing: "0.18em",
+            fontSize: "clamp(0.66rem, 0.95vw, 0.92rem)",
+            letterSpacing: "clamp(0.24em, 0.8vw, 0.42em)",
+            paddingLeft: "clamp(0.24em, 0.8vw, 0.42em)",
+            animationDelay: "0.95s",
           }}
         >
-          {SUBTITLE_TEXT.split("").map((char, idx) => {
-            const proximity = subtitleProximity[idx] || 0;
-            const isSpace = char === " ";
-
-            if (isSpace) {
-              return <span key={idx}>&nbsp;</span>;
-            }
-
-            // Interpolate color from muted ice-blue to vibrant cyan highlight
-            const color =
-              proximity > 0
-                ? `rgba(${Math.round(213 - proximity * 98)}, ${Math.round(
-                    235 + proximity * 3
-                  )}, 255, ${0.75 + proximity * 0.25})`
-                : "#D5EBF8";
-
-            const glow =
-              proximity > 0
-                ? `0 0 ${Math.round(14 + proximity * 12)}px rgba(0, 238, 255, ${
-                    0.4 + proximity * 0.5
-                  }), 0 2px 8px rgba(0,0,0,0.9)`
-                : "0 0 14px rgba(0, 200, 225, 0.35), 0 2px 8px rgba(0,0,0,0.9)";
-
-            return (
-              <span
-                key={idx}
-                data-sub-idx={idx}
-                className="inline-block transition-colors duration-200 ease-out"
-                style={{
-                  color,
-                  textShadow: glow,
-                }}
-              >
-                {char}
+          {SUBTITLE_WORDS.map((chars, wordIdx) => (
+            <React.Fragment key={wordIdx}>
+              <span className="inline-block whitespace-nowrap">
+                {chars.map(({ char, idx }) => {
+                  const p = subtitleProximity[idx] || 0;
+                  // Interpolate from muted ice-blue to a bright cyan-white highlight
+                  const color = `rgba(${Math.round(196 - p * 46)}, ${Math.round(222 + p * 20)}, 255, ${(0.62 + p * 0.38).toFixed(2)})`;
+                  const glow = p > 0.02 ? `0 0 ${Math.round(8 + p * 14)}px rgba(0, 238, 255, ${(p * 0.7).toFixed(2)})` : "none";
+                  return (
+                    <span
+                      key={idx}
+                      data-sub-idx={idx}
+                      className="inline-block transition-[color,text-shadow] duration-300 ease-out"
+                      style={{ color, textShadow: glow }}
+                    >
+                      {char}
+                    </span>
+                  );
+                })}
               </span>
-            );
-          })}
-        </div>
+              {wordIdx < SUBTITLE_WORDS.length - 1 && " "}
+            </React.Fragment>
+          ))}
+        </p>
+
+        <p
+          className={cn("hero-fade max-w-xs text-sm font-light leading-relaxed text-slate-400 sm:max-w-none sm:text-base", revealClass)}
+          style={{ animationDelay: "1.15s" }}
+        >
+          Mobile applications &amp; web systems built for modern businesses.
+        </p>
       </div>
 
-      {/* ── Small Description with Minimal Hover Treatment ── */}
-      <p className="absolute z-10 bottom-14 text-center px-4 text-slate-400 hover:text-cyan-200 hover:drop-shadow-[0_0_12px_rgba(0,238,255,0.3)] font-sans tracking-wide text-xs sm:text-sm md:text-base select-none transition-colors duration-400 ease-out cursor-default">
-        Mobile Applications &amp; Web Systems Built for Modern Businesses.
-      </p>
-
-      {/* ── Scroll Indicator Prompt (Explore CTA) ── */}
-      <div
-        data-cursor="pointer"
-        className="absolute left-1/2 z-20 flex flex-col items-center gap-1 cursor-pointer group"
+      {/* ── Scroll cue: a drop of light running down a hairline ── */}
+      <button
+        type="button"
         onClick={onExploreClick}
-        style={{
-          bottom: "0.9rem",
-          transform: "translateX(-50%)",
-          animation: "bounce 1.6s ease-in-out infinite",
-        }}
+        aria-label="Explore the work"
+        className={cn(
+          "hero-fade group absolute inset-x-0 bottom-6 z-20 mx-auto flex w-max flex-col items-center gap-3 sm:bottom-8",
+          revealClass,
+        )}
+        style={{ animationDelay: "1.5s" }}
       >
-        <span className="text-[10px] font-mono tracking-[0.2em] text-cyan-400/80 uppercase group-hover:text-cyan-300 transition-colors">
-          EXPLORE
+        <span className="pl-[0.34em] font-mono text-[10px] uppercase tracking-[0.34em] text-slate-500 transition-colors duration-300 group-hover:text-white">
+          Explore
         </span>
-        <div
-          style={{
-            width: 14,
-            height: 14,
-            borderRight: "1.5px solid #00EEFF",
-            borderBottom: "1.5px solid #00EEFF",
-            transform: "rotate(45deg)",
-            opacity: 0.75,
-          }}
-        />
-      </div>
-
-      {/* ── Minimal Laser Sensor Corner Reticles (Cyan/Navy Framing) ── */}
-      <div className="absolute top-6 left-6 w-3 h-3 border-t border-l border-cyan-400/40 pointer-events-none" />
-      <div className="absolute top-6 right-6 w-3 h-3 border-t border-r border-cyan-400/40 pointer-events-none" />
-      <div className="absolute bottom-6 left-6 w-3 h-3 border-b border-l border-cyan-400/40 pointer-events-none" />
-      <div className="absolute bottom-6 right-6 w-3 h-3 border-b border-r border-cyan-400/40 pointer-events-none" />
+        <span className="relative block h-11 w-px overflow-hidden bg-white/10" aria-hidden="true">
+          <span className="scroll-drip absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-transparent via-[#00EEFF] to-transparent" />
+        </span>
+      </button>
     </div>
   );
 };
